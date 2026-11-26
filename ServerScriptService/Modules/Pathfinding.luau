@@ -277,6 +277,7 @@ local function drawDebugPath(self)
 		part.Color = self.debugColor
 		part.Anchored = true
 		part.CanCollide = false
+		part.CanQuery = false
 		part.Transparency = 0.5
 		part.Parent = self.waypointsFolder
 	end
