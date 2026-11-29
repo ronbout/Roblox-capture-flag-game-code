@@ -1,42 +1,16 @@
 -- Chase and attack the spotted player.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SimpleStateMachine = require(ReplicatedStorage.Shared.SimpleStateMachine)
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerModules = ServerScriptService:WaitForChild("Modules")
 local Pathfinding = require(ServerModules:WaitForChild("Pathfinding"))
+const NpcUtils = require(ServerModules.NpcUtils)
 
 local GameInfo = ReplicatedStorage:WaitForChild("GameInfo")
 local GameParameters = require(GameInfo.GameParameters)
 
 type State = SimpleStateMachine.State
 type Context = SimpleStateMachine.Context
-
-local function canSee(viewChar, target)
-	local raycastParams = RaycastParams.new()
-
-	local detectionDistance = viewChar:GetAttribute("DetectionDistance") or 100
-
-	raycastParams.ExcludeInstances = { viewChar }
-	local head = viewChar:FindFirstChild("Head")
-	local charEyePosition
-	if head:IsA("MeshPart") then
-		charEyePosition = head.Position
-	elseif head:IsA("Model") then
-		charEyePosition = head:FindFirstChild("Handle").Position
-	else
-		-- if can't find head, just take character getPivot and go up 2 studs
-		charEyePosition = viewChar:GetPivot().Position + Vector3.new(0, 2, 0)
-	end
-
-	local rayDirection = (target:GetPivot().Position - charEyePosition).Unit * detectionDistance
-	local raycastResult = workspace:Raycast(charEyePosition, rayDirection, raycastParams)
-
-	if raycastResult and raycastResult.Instance:IsDescendantOf(target) then
-		return true
-	else
-		return false
-	end
-end
 
 -- Walk towards the spotted player and attack if close enough.
 local function chase(context: Context)
@@ -45,6 +19,7 @@ local function chase(context: Context)
 		return
 	end
 
+	local detectionDistance = context.character:GetAttribute("DetectionDistance") or 100
 	if context.character:GetAttribute("IsChasing") then
 		--print ('IsChasing tick')
 
@@ -52,9 +27,15 @@ local function chase(context: Context)
 		-- The distance check is based on a percentage of the distance that the NPC is currently from the target.
 		-- If so, abort the pathfinding and recalc a new path by setting the recalcPath attribute to true
 
-		if not canSee(context.character, targetCharacter) then
-			-- if we cannot see the target, then we just continue on our current pathfinding path.
-			-- print("cannot see")
+		if
+			not NpcUtils.canSeeCharacter(
+				context.character,
+				targetCharacter,
+				detectionDistance,
+				{},
+				GameParameters.raycastDebug
+			)
+		then
 			return
 		end
 
@@ -192,12 +173,10 @@ local function chase(context: Context)
 end
 
 local function onEnter(context: Context)
-	context.humanoid.WalkSpeed = 14
 	context.character:SetAttribute("IsAttacking", false)
 end
 
 local function onExit(context: Context)
-	context.humanoid.WalkSpeed = 12
 	context.character:SetAttribute("IsChasing", false)
 end
 

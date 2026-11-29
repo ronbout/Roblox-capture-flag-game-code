@@ -1,3 +1,5 @@
+const Players = game:GetService("Players")
+
 local NpcUtils = {}
 
 local function visualizeRay(character: Model, origin: Vector3, endPosition: Vector3, color: Color3, duration: number?)
@@ -9,13 +11,13 @@ local function visualizeRay(character: Model, origin: Vector3, endPosition: Vect
 	part.Material = Enum.Material.Neon -- Makes it glow nicely
 	part.Color = color
 	part.Shape = Enum.PartType.Block
-	part.Size = Vector3.new(0.3, 0.3, distance)
+	part.Size = Vector3.new(0.1, 0.1, distance)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
-	part.Transparency = 0
+	part.Transparency = 0.8
 	-- part.Parent = character
-	part.Parent = workspace -- Visualize in the world, not attached to the character, which screws up extent size
+	part.Parent = workspace.ActiveMap.RayVisualFolder -- Visualize in the world, not attached to the character, which screws up extent size
 
 	-- Position it right in the middle, facing the origin
 	part.CFrame = CFrame.lookAt(origin + (endPosition - origin) / 2, origin)
@@ -24,9 +26,6 @@ local function visualizeRay(character: Model, origin: Vector3, endPosition: Vect
 	-- Remove it after duration seconds
 	if duration and duration > 0 then
 		task.delay(duration, function()
-			-- part.Transparency = 1
-			--part.CFrame = CFrame.new(0, -1000, 0) -- Move it off-screen
-			--part.Parent = character
 			part:Destroy()
 		end)
 	end
@@ -52,8 +51,8 @@ local function visualizeBlock(
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
-	part.Transparency = 0
-	part.Parent = workspace -- Visualize in the world, not attached to the character, which screws up extent size
+	part.Transparency = 1 -- turn off for now, it is too intrusive
+	part.Parent = workspace.ActiveMap.RayVisualFolder -- Visualize in the world, not attached to the character, which screws up extent size
 
 	-- Position it right in the middle, facing the origin
 	part.CFrame = CFrame.lookAt(origin + (endPosition - origin) / 2, origin)
@@ -88,8 +87,8 @@ function NpcUtils.calcDistanceDown(position, character, exclusionList, visualize
 	local raycastResult = workspace:Raycast(rayOrigin, rayDirection, raycastParams)
 	if raycastResult then
 		if visualize then
-			print(raycastResult)
-			visualizeRay(character, rayOrigin, raycastResult.Position, Color3.new(0, 1, 0), 0)
+			-- print(raycastResult)
+			visualizeRay(character, rayOrigin, raycastResult.Position, Color3.new(0.019608, 0.533333, 0.215686), 0.2)
 		end
 		local distance = (rayOrigin - raycastResult.Position).Magnitude
 		if character then
@@ -99,11 +98,6 @@ function NpcUtils.calcDistanceDown(position, character, exclusionList, visualize
 	end
 	return 100
 end
-
--- function NpcUtils.testBlockcastForward(position, targetPosition, character, exclusionList, visualize: boolean?)
--- 	visualize = visualize or false
-
--- end
 
 function NpcUtils.canSee(viewChar, target, detectionDistance, exclusionList, visualize: boolean?)
 	detectionDistance = detectionDistance or 100
@@ -132,8 +126,14 @@ function NpcUtils.canSee(viewChar, target, detectionDistance, exclusionList, vis
 
 	if raycastResult then
 		if visualize then
-			visualizeRay(viewChar, charEyePosition, target:GetPivot().Position, Color3.new(0, 0, 1), 0)
-			visualizeRay(viewChar, charEyePosition, raycastResult.Position, Color3.new(1, 0, 0), 0)
+			-- visualizeRay(viewChar, charEyePosition, target:GetPivot().Position, Color3.new(0, 0, 1), 0)
+			visualizeRay(
+				viewChar,
+				charEyePosition,
+				raycastResult.Position,
+				Color3.new(0.941176, 0.952941, 0.192157),
+				0.2
+			)
 		end
 		local targetTest
 		if target.Parent and target.Parent:IsA("Model") and target.Parent:FindFirstChildOfClass("Humanoid") then
@@ -213,7 +213,7 @@ function NpcUtils.canMoveTo(character: Model, targetPosition: Vector3, exclusion
 		warn("No HumanoidRootPart found in character")
 		return false
 	end
-	const startingPos = character:GetPivot().Position
+	const startingPos = humanoidRootPart.Position
 	const lineToTarget = targetPosition - startingPos
 	-- stepSize is based on the character's hip height, which is the max step up/down that the character can handle
 	const hipHeight = if humanoid.HipHeight > 0 then humanoid.HipHeight else 1.5
@@ -243,12 +243,12 @@ function NpcUtils.canMoveTo(character: Model, targetPosition: Vector3, exclusion
 		end
 
 		local charSize = character:GetExtentsSize()
-		print("charSize: ", charSize)
+		-- print("charSize: ", charSize)
 		local blockPos = Vector3.new(testPos.X, compareY + hipHeight + charSize.Y / 2, testPos.Z)
 		local blockCFrame = CFrame.lookAt(blockPos, targetPosition)
 		local blockDirection = (targetPosition - blockPos).Unit * stepSize
 		local blockcastResult = workspace:Blockcast(blockCFrame, charSize, blockDirection, blockcastParams)
-		print("Blockcast result: ", blockcastResult)
+		-- print("Blockcast result: ", blockcastResult)
 		if blockcastResult then
 			local endPosition = blockPos + blockDirection
 			visualizeBlock(
@@ -257,7 +257,7 @@ function NpcUtils.canMoveTo(character: Model, targetPosition: Vector3, exclusion
 				endPosition,
 				charSize,
 				Color3.new(0.901961, 0.129412, 0.207843),
-				0
+				0.1
 			)
 			return false
 		end
@@ -266,6 +266,53 @@ function NpcUtils.canMoveTo(character: Model, targetPosition: Vector3, exclusion
 	end
 
 	return true
+end
+
+function NpcUtils.getNearestPlayer(
+	char: Model,
+	detectionDistance: number?,
+	mustSeeFlag: boolean?,
+	visualize: boolean?
+): (Player, number)
+	detectionDistance = detectionDistance or 0 -- 0 means any distance is allowed
+	mustSeeFlag = mustSeeFlag or false
+	visualize = visualize or false
+
+	local charPosition: Vector3 = char:GetPivot().Position
+	local nearbyPlayer: Player? = nil
+	local nearestDistance: number = if detectionDistance > 0 then detectionDistance else math.huge
+
+	for _, player in Players:GetPlayers() do
+		local playerCharacter = player.Character :: Model
+		if not playerCharacter then
+			continue
+		end
+		if not player:GetAttribute("ready") then
+			continue
+		end
+		local plrHumanoid = playerCharacter:FindFirstChild("Humanoid") :: Humanoid
+		local plrRootPart = playerCharacter:FindFirstChild("HumanoidRootPart")
+		if not plrHumanoid or plrHumanoid.Health <= 0 or not plrRootPart then
+			continue
+		end
+
+		local playerPosition = playerCharacter:GetPivot().Position
+		local playerDistance = (charPosition - playerPosition).Magnitude
+		if playerDistance > nearestDistance then
+			continue
+		end
+		if mustSeeFlag and not NpcUtils.canSeeCharacter(char, playerCharacter, detectionDistance, nil, visualize) then
+			continue
+		end
+		-- we passed all the tests, this is the current nearest player
+		nearbyPlayer = player
+		nearestDistance = playerDistance
+	end
+	if nearbyPlayer then
+		return nearbyPlayer, nearestDistance
+	else
+		return nil, nil
+	end
 end
 
 return NpcUtils

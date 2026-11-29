@@ -79,6 +79,7 @@ function Pathfinding.new(character, targetPosition, options)
 	self.progressOrigTime = 0
 
 	self.waypointsFolder = Instance.new("Folder")
+	self.waypointsFolder.Name = "WaypointsVisualFolder"
 	self.waypointsFolder.Parent = workspace
 
 	self._onCompleteEvent = Instance.new("BindableEvent")

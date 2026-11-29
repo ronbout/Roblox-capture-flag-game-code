@@ -25,22 +25,6 @@ local function attack(context: Context)
 	local stoppingDistance = 4
 	local targetPosition = targetCharacter:GetPivot().Position - (targetDirection * stoppingDistance)
 
-	--local NPCParams = {
-	--	AgentRadius = 2,
-	--	AgentHeight = 5.8,
-	--	AgentCanJump = false,
-	--	AgentCanClimb = false,
-	--}
-	--local path = PathFindingService:CreatePath(NPCParams)
-	--path:ComputeAsync(hrp.Position, targetPosition)
-	--local waypoints = path:GetWaypoints()
-	--for _, waypoint in ipairs(waypoints) do
-	--	humanoid:MoveTo(waypoint.Position)
-	--	local reached = humanoid.MoveToFinished:Wait()
-	--	if not reached then
-	--		return
-	--	end
-	--end
 	context.character:SetAttribute("IsAttacking", true)
 	humanoid:MoveTo(targetPosition)
 	humanoid.MoveToFinished:Wait()
@@ -64,6 +48,7 @@ local function attack(context: Context)
 end
 
 local function onEnter(context: Context)
+	print("entering Attack state")
 	context.lastAttackTime = 0
 	context.character:SetAttribute("IsChasing", false)
 end

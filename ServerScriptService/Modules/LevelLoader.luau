@@ -1,5 +1,5 @@
 local ServerStorage = game:GetService("ServerStorage")
-local RunService = game:GetService("RunService")
+-- local RunService = game:GetService("RunService")
 local GuardsFolder = ServerStorage:WaitForChild("Guards")
 local WeaponsFolder = ServerStorage:WaitForChild("Weapons")
 local MapsFolder = ServerStorage:WaitForChild("Maps")
@@ -17,7 +17,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerModules = ServerScriptService:WaitForChild("Modules")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local GameData = require(ServerModules:WaitForChild("GameData"))
-local CoinService = require(ServerModules:WaitForChild('CoinService'))
+local CoinService = require(ServerModules:WaitForChild("CoinService"))
 local PlayerData = require(ServerModules:WaitForChild("PlayerData"))
 local BonusTimeMgr = require(Modules:WaitForChild("BonusTimeMgr"))
 
@@ -32,7 +32,9 @@ local LevelLoader = {}
 
 local loadLocalScripts = function(player, scripts)
 	local playerGui = player:WaitForChild("PlayerGui")
-	if not playerGui then return end
+	if not playerGui then
+		return
+	end
 	local playerGuiScripts = playerGui:FindFirstChild("Scripts")
 	if not playerGuiScripts then
 		playerGuiScripts = Instance.new("Folder")
@@ -60,11 +62,15 @@ local setCapturedItemsGui = function(player)
 	playerGui:WaitForChild(capturedFlagsGui).Enabled = true
 end
 
-local preparePlayer = function(player, flagsMapFolder)
+local preparePlayer = function(player, _flagsMapFolder)
 	local character = player.Character or player.CharacterAdded:Wait()
-	if not character then return end
+	if not character then
+		return
+	end
 	local humanoid = character:WaitForChild("Humanoid")
-	if not humanoid then return end
+	if not humanoid then
+		return
+	end
 	-- reset the humanoid state
 	humanoid.Health = humanoid.MaxHealth
 	--humanoid.WalkSpeed = 16
@@ -80,8 +86,8 @@ local preparePlayer = function(player, flagsMapFolder)
 
 	if GameParameters.findNewToolPerLevel then
 		humanoid:UnequipTools()
-		Utils.ProcessPlayerTools(player, Utils.Enums.ToolLoc.Both ,function(tool)
-				tool:Destroy()
+		Utils.ProcessPlayerTools(player, Utils.Enums.ToolLoc.Both, function(tool)
+			tool:Destroy()
 		end)
 		---- also check the character and remove any weapons there
 		--if character:FindFirstChildOfClass("Tool") then
@@ -113,7 +119,7 @@ function LevelLoader.loadGuards(level, difficulty, map)
 		local newGuard = GuardsFolder:WaitForChild(guard.GuardType):Clone()
 		local weapon = WeaponsFolder:WaitForChild(guard.WeaponType):Clone()
 		local humanoid = newGuard:WaitForChild("Humanoid")
-		local guardRootPart = newGuard:WaitForChild("HumanoidRootPart")
+		local _guardRootPart = newGuard:WaitForChild("HumanoidRootPart")
 		humanoid.WalkSpeed = math.floor(humanoid.WalkSpeed * guard.WalkMultiplier)
 		humanoid.MaxHealth = guard.MaxHealth
 		humanoid.Health = guard.MaxHealth
@@ -133,16 +139,7 @@ function LevelLoader.loadGuards(level, difficulty, map)
 		]]
 		--guardRootPart:SetNetworkOwner(nil)
 		table.insert(GameData.Guards, newGuard)
-		-- add RayVisual part if raycastDebug is true
-		if GameParameters.raycastDebug then
-			local rayVisual = Instance.new("Part")
-			rayVisual.Name = "RayVisual" .. guard.Name
-			rayVisual.Transparency = 1
-			rayVisual.CFrame = CFrame.new(0, -1000, 0) -- Move it off-screen
-			rayVisual.Anchored = true
-			rayVisual.Parent = newGuard
-		end
-		
+
 		humanoid.Died:Connect(function()
 			local creatorTag = humanoid:FindFirstChild("creator")
 			if creatorTag and creatorTag:IsA("ObjectValue") and creatorTag.Value then
@@ -152,7 +149,6 @@ function LevelLoader.loadGuards(level, difficulty, map)
 					PlayerData.Set(killerPlayer, "LevelPoints", killPoints, true)
 				end
 			end
-			
 		end)
 	end
 
@@ -162,17 +158,17 @@ function LevelLoader.loadGuards(level, difficulty, map)
 	local SwordPickupScript = ReplicatedStorage.Shared.WeaponScripts.SwordScripts.SwordPickup
 	local function installSwordSripts(sword)
 		-- check if the sword script exists as the starterPack sword is getting run twice
-		if not sword:FindFirstChild("SwordServerScript") then 
+		if not sword:FindFirstChild("SwordServerScript") then
 			local script = SwordServerScript:Clone()
 			script.Parent = sword
 			script.Enabled = true
 		end
-		if not sword:FindFirstChild("SwordLocalScript") then 
+		if not sword:FindFirstChild("SwordLocalScript") then
 			local script = SwordLocalScript:Clone()
 			script.Parent = sword
 			script.Enabled = true
 		end
-		if not sword:FindFirstChild("SwordPickup") and sword.Parent:FindFirstChild("SwordPickupPart") then 
+		if not sword:FindFirstChild("SwordPickup") and sword.Parent:FindFirstChild("SwordPickupPart") then
 			local script = SwordPickupScript:Clone()
 			script.Parent = sword
 			script.Enabled = true
@@ -196,7 +192,7 @@ function LevelLoader.loadGuards(level, difficulty, map)
 	-- end of swords collection
 end
 
-local function loadCoins(map, coinLevel, coinRegenTime)
+local function loadCoins(map, coinLevel, _coinRegenTime)
 	local coinModel = ServerStorage.Coins.CoinModel
 	local coinsFolder = map:FindFirstChild("Coins", true)
 	for i, coin in ipairs(coinLevel) do
@@ -241,65 +237,71 @@ end
 --end
 
 function LevelLoader.loadLevel(level)
-	
 	-- *** delete any previous level data
 	connected = {}
-	
+
 	-- empty the GameData Guards table and the weapons pickup
 	GameData.Guards = {}
 	GameData.PlayerWeaponPickup = {}
-	
-	--empty anything in the Workspace Terrain folder 
+
+	--empty anything in the Workspace Terrain folder
 	for _, child in pairs(workspace.Terrain:GetChildren()) do
 		child:Destroy()
 	end
-	
-	print ("loading level ", level)
-	
+
+	print("loading level ", level)
+
 	-- reset parameters
 	local levelParms = GameParameters.LevelParms[level]
-	
+
 	-- load new map
 	local map
-	if testMapMode then 
+	if testMapMode then
 		map = workspace:WaitForChild("_mapTesting"):WaitForChild(GameParameters.testMapName)
 		warn("Loading test map... NOT server storage version!")
 	else
 		local testMap = workspace:FindFirstChild("_mapTesting")
-		if testMap then 
-			testMap:Destroy() 
+		if testMap then
+			testMap:Destroy()
 		end
 		map = MapsFolder[levelParms.levelMap]:Clone()
-	end	
+	end
 	-- destroy previous map
 	if workspace:FindFirstChild("ActiveMap") then
 		workspace.ActiveMap:Destroy()
 	end
 	local flagsMapFolder = map:WaitForChild("Flags")
-	local levelSpawn = map:WaitForChild("LevelSpawn")
-	
+	local _levelSpawn = map:WaitForChild("LevelSpawn")
+
+	-- add RayVisual folder if raycastDebug is true
+	if GameParameters.raycastDebug then
+		local rayVisualFolder = Instance.new("Folder")
+		rayVisualFolder.Name = "RayVisualFolder"
+		rayVisualFolder.Parent = map
+	end
+
 	workspace.Terrain:Clear()
 	local terrainRegion = map:FindFirstChild("TerrainRegion")
-	if terrainRegion then 
+	if terrainRegion then
 		workspace.Terrain:PasteRegion(terrainRegion, workspace.Terrain.MaxExtents.Min, true)
 		--print("before terrain check on server")
 		--checkForTerrainLoaded(levelSpawn)
 		--print("after terrain check on server")
 		--task.wait(5)
 	end
-	
+
 	local function prepPlayerLevel(player)
 		return preparePlayer(player, flagsMapFolder)
 	end
-	
+
 	Utils.ProcessPlayers(prepPlayerLevel)
-		
+
 	-- load new guards if difficulty is already set.  Otherwise, this will be done when
 	-- a player is teleported in with the difficulty data
 	if GameParameters.Difficulty then
 		LevelLoader.loadGuards(level, GameParameters.Difficulty, map)
 	end
-	
+
 	for _, terrainObj in pairs(levelParms.terrain) do
 		local levelObj = TerrainObjsFolder:FindFirstChild(terrainObj)
 		if levelObj then
@@ -307,7 +309,7 @@ function LevelLoader.loadLevel(level)
 			terrainClone.Parent = workspace.Terrain
 		end
 	end
-	
+
 	for property, value in pairs(levelParms.lighting) do
 		if typeof(value) == "table" then
 			for prop, val in pairs(value) do
@@ -317,26 +319,30 @@ function LevelLoader.loadLevel(level)
 			LightingService[property] = value
 		end
 	end
-	
+
 	local lightingObjectsFolder = levelParms.lightingObjects or "default"
 	local lightingObjects = LightingFolder:FindFirstChild(lightingObjectsFolder):GetChildren()
 	loadLightingObjects(lightingObjects)
-	
+
 	local coinRegenTime = levelParms.coinRegenTime or GameParameters.default_coin_regen_time
 	loadCoins(map, levelParms.levelCoins, coinRegenTime)
 	CoinService.MapInit(map, coinRegenTime)
 
 	map.Name = "ActiveMap"
 	map.Parent = workspace
-	
+
 	-- Collection service setup for objective/flag touch events
 	local conn
 
 	-- ObjectivesSetup is unique per map, stored under the Flags folder
 	local ObjectivesSetup = require(flagsMapFolder:WaitForChild("ObjectivesSetup"))
 	local function setupObjTouchEvents(flagModel)
-		if not flagModel:FindFirstAncestor("ActiveMap") then return end
-		if connected[flagModel.Name] then return end
+		if not flagModel:FindFirstAncestor("ActiveMap") then
+			return
+		end
+		if connected[flagModel.Name] then
+			return
+		end
 		connected[flagModel.Name] = true
 		local flagPoints = flagModel:GetAttribute("Points")
 		if not flagPoints then
@@ -347,19 +353,18 @@ function LevelLoader.loadLevel(level)
 			LevelLoader.loadLevel(level + 1)
 		end)
 	end
-	
+
 	local objTag = "Flag"
 	conn = CollectionService:GetInstanceAddedSignal(objTag):Connect(function(flagModel)
 		setupObjTouchEvents(flagModel)
 	end)
-	
+
 	local flags = CollectionService:GetTagged(objTag)
 	for _, flagModel in pairs(flags) do
 		setupObjTouchEvents(flagModel)
 	end
-	
+
 	return map
-	
 end
 
 Players.PlayerAdded:Connect(function(player)
@@ -369,7 +374,6 @@ Players.PlayerAdded:Connect(function(player)
 	loadLocalScripts(player, localFlagsScripts:GetChildren())
 	setCapturedItemsGui(player)
 end)
-
 
 LevelScreenReadyEvent.OnServerEvent:Connect(function(player)
 	-- if this player's level/map is already ready, hide now
