@@ -1,3 +1,4 @@
+--!strict
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const ServerScriptService = game:GetService("ServerScriptService")
 const RunService = game:GetService("RunService")
@@ -19,7 +20,7 @@ type StateMachine = SimpleStateMachine.StateMachine
 -- Constants.
 const CLOSE_TO_FLAG_DISTANCE = 7
 const IDLE_DURATION = 1
-const CHASE_RANGE = script.Parent:GetAttribute("DetectionDistance")
+const CHASE_RANGE = script.Parent:GetAttribute("DetectionDistance") :: number
 const ATTACK_RANGE = 10
 
 local character = script.Parent
@@ -66,7 +67,7 @@ local function canAttackChasedPlayer(context: Context): boolean
 	-- if can see player within Attack range.   If it can MoveTo the player
 	local guard: Model = context.character
 	local chasedPlayer: Player = context.targetPlayer
-	local chasedChar: Model = chasedPlayer.character
+	local chasedChar: Model = chasedPlayer.Character
 	local canSeeChasedPlayer =
 		NpcUtils.canSeeCharacter(guard, chasedChar, ATTACK_RANGE, nil, GameParameters.raycastDebug)
 	-- warn("can see chased player: ", canSeeChasedPlayer)
